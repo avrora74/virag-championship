@@ -497,6 +497,51 @@
             .insights-container { padding:10px; }
         }
 
+
+        .summary-page { max-width: 1120px; margin: 0 auto; }
+        .summary-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+        .summary-kpis .stat-card { min-width:0; }
+        .summary-kpis .value small { font-size:11px; font-weight:500; color:#9aacc0; }
+        .summary-section { margin:20px 0; padding:17px; border:1px solid rgba(102,204,255,.13); border-radius:12px; background:rgba(255,255,255,.025); }
+        .summary-section-head { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:13px; }
+        .summary-section-head h3 { color:#f2f7ff; font-size:18px; margin-top:2px; }
+        .summary-eyebrow { color:#66ccff; font-size:10px; font-weight:700; letter-spacing:1.35px; }
+        .summary-note,.summary-footnote { color:#8799ae; font-size:12px; }
+        .summary-table-wrap { padding:0; }
+        .summary-table { min-width:620px; }
+        .summary-table th,.summary-table td { padding:10px 12px; }
+        .summary-table .summary-rank { text-align:center; font-weight:700; white-space:nowrap; }
+        .summary-table .pilot-name { white-space:nowrap; }
+        .summary-footnote { margin-top:8px; }
+        .summary-race { border-color:rgba(255,215,0,.2); background:linear-gradient(120deg,rgba(255,215,0,.055),rgba(102,204,255,.025)); }
+        .summary-leader-line { display:flex; justify-content:space-between; align-items:center; gap:15px; }
+        .summary-leader-line > div:first-child { display:flex; flex-direction:column; gap:3px; }
+        .summary-leader-label { color:#a0aec0; font-size:12px; }
+        .summary-leader-line strong { color:#fff; font-size:21px; }
+        .summary-leader-points { text-align:right; display:flex; flex-direction:column; }
+        .summary-leader-points strong { color:#ffd700; font-size:28px; line-height:1.1; }
+        .summary-leader-points span { color:#a0aec0; font-size:11px; }
+        .summary-race-text { color:#b8c5d5; margin-top:10px; }
+        .summary-race-text strong { color:#fff; }
+        .summary-outcomes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+        .summary-outcomes > div,.summary-awards-grid > div { display:flex; flex-direction:column; gap:3px; padding:12px; border-radius:9px; background:rgba(0,0,0,.16); }
+        .summary-outcomes strong { font-size:25px; line-height:1.15; color:#fff; }
+        .summary-outcomes span,.summary-awards-grid span { color:#c3cfdd; font-size:13px; }
+        .summary-outcomes small,.summary-awards-grid small { color:#8799ae; font-size:11px; }
+        .outcome-green { color:#00e88a !important; }
+        .outcome-red { color:#ff667c !important; }
+        .summary-awards-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+        .summary-awards-grid strong { color:#fff; font-size:16px; }
+        .summary-page .insight-block { margin:10px 0; }
+        @media(max-width:850px) { .summary-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+        @media(max-width:600px) {
+            .summary-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .summary-outcomes { grid-template-columns:1fr; }
+            .summary-awards-grid { grid-template-columns:1fr; }
+            .summary-section { padding:12px; }
+            .summary-leader-line strong { font-size:18px; }
+        }
+
         .insights-container { padding: 20px; line-height: 1.6; }
         .insights-container h2 {
             color: #66ccff;
@@ -1674,24 +1719,21 @@
                 let stagesParticipated = 0;
 
                 for (const track of stageOrder) {
-                    const results = stages[track] || [];
-                    const pr = results.find(r => r.ucid === ucid);
-                    if (pr) {
-                        stagesParticipated++;
-                        totalDnf += pr.dnf || 0;
-                        if (pr.place === 1) gold++;
-                        else if (pr.place === 2) silver++;
-                        else if (pr.place === 3) bronze++;
-                        const stats = calculator.getPilotStats(ucid);
-                        if (stats && stats[track]) totalPenalty += stats[track].penaltySum || 0;
-                    }
+                    const result = (stages[track] || []).find(r => r.ucid === ucid);
+                    if (!result) continue;
+                    stagesParticipated++;
+                    totalDnf += result.dnf || 0;
+                    if (result.place === 1) gold++;
+                    else if (result.place === 2) silver++;
+                    else if (result.place === 3) bronze++;
+                    const stats = calculator.getPilotStats(ucid);
+                    if (stats && stats[track]) totalPenalty += stats[track].penaltySum || 0;
                 }
+
                 pilotStats[ucid] = {
-                    ucid,
-                    name: calculator._getDisplayName(ucid),
-                    points, gold, silver, bronze, dnf: totalDnf,
-                    participated: stagesParticipated, penalty: totalPenalty,
-                    totalStages: stageOrder.length
+                    ucid, name: calculator._getDisplayName(ucid), points,
+                    gold, silver, bronze, dnf: totalDnf,
+                    participated: stagesParticipated, penalty: totalPenalty
                 };
             }
 
@@ -1704,33 +1746,44 @@
             });
 
             if (sorted.length === 0) {
-                this.container.innerHTML = '<div class="empty">Недостаточно данных для анализа.</div>';
+                this.container.innerHTML = '<div class="empty">Пока нет зачётных результатов для сводки.</div>';
                 return;
             }
 
-            let fastestStartPilot = null, fastestStartName = '', maxStartSpeed = -1;
-            for (const [ucid] of sorted) {
-                const stats = calculator.getPilotStats(ucid);
-                if (!stats) continue;
-                for (const track in stats) {
-                    const attempts = stats[track].attempts || [];
-                    for (const att of attempts) {
-                        if (!att.isDnf && att.startSpeed !== null && att.startSpeed <= 300 && att.startSpeed > maxStartSpeed) {
-                            maxStartSpeed = att.startSpeed;
-                            fastestStartPilot = ucid;
-                            fastestStartName = calculator._getDisplayName(ucid);
-                        }
-                    }
-                }
-            }
+            const allRows = calculator.getAllRows();
+            const col = calculator.getColumnIndices();
+            const raceRows = allRows.filter(row => {
+                const type = col.typeIdx !== undefined && col.typeIdx !== -1
+                    ? String(row[col.typeIdx] || '').trim().toLowerCase() : 'race';
+                return !type || type === 'race';
+            });
+            const finishRows = raceRows.filter(row => String(row[col.statusIdx] || '').trim() === 'ФИНИШ');
+            const dnfRows = raceRows.filter(row => String(row[col.statusIdx] || '').trim() === 'DNF');
+            const finishRate = raceRows.length ? finishRows.length / raceRows.length * 100 : 0;
+            const stageCount = stageOrder.filter(track => (stages[track] || []).length > 0).length;
+            const leader = sorted[0][1];
+            const second = sorted.length > 1 ? sorted[1][1] : null;
+            const leaderGap = second ? leader.points - second.points : null;
+            const remainingStages = Math.max(0, Config.TOTAL_STAGES - stageCount);
 
+            let fastestStartPilot = null, fastestStartName = '', maxStartSpeed = -1;
             let marathonPilot = null, marathonName = '', maxAttempts = -1;
             for (const [ucid] of sorted) {
                 const stats = calculator.getPilotStats(ucid);
                 if (!stats) continue;
                 let totalAttempts = 0;
                 for (const track in stats) {
+                    const attempts = stats[track].attempts || [];
                     totalAttempts += stats[track].total || 0;
+                    for (const attempt of attempts) {
+                        if (!attempt.isDnf && attempt.startSpeed !== null &&
+                            attempt.startSpeed !== undefined && attempt.startSpeed <= 300 &&
+                            attempt.startSpeed > maxStartSpeed) {
+                            maxStartSpeed = attempt.startSpeed;
+                            fastestStartPilot = ucid;
+                            fastestStartName = calculator._getDisplayName(ucid);
+                        }
+                    }
                 }
                 if (totalAttempts > maxAttempts) {
                     maxAttempts = totalAttempts;
@@ -1739,34 +1792,57 @@
                 }
             }
 
-            const allRows = calculator.getAllRows();
-            const col = calculator.getColumnIndices();
-            const raceRows = allRows.filter(row => {
-                const type = col.typeIdx !== undefined && col.typeIdx !== -1 ? (row[col.typeIdx] || '').trim().toLowerCase() : 'race';
-                return !type || type === 'race';
-            });
-            const finishRows = raceRows.filter(row => (row[col.statusIdx] || '').trim() === 'ФИНИШ');
-            const dnfRows = raceRows.filter(row => (row[col.statusIdx] || '').trim() === 'DNF');
-            const finishRate = raceRows.length ? finishRows.length / raceRows.length * 100 : 0;
-            const stageCount = stageOrder.filter(track => (stages[track] || []).length > 0).length;
-            const leaderGap = sorted.length > 1 ? sorted[0][1].points - sorted[1][1].points : null;
+            const topRows = sorted.slice(0, 5).map(([ucid, data], index) => {
+                const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+                const gap = index === 0 ? '—' : `${leader.points - data.points}`;
+                return `<tr>
+                    <td class="summary-rank">${medal}</td>
+                    <td><span class="pilot-name" data-pilot="${ucid}">${data.name}</span></td>
+                    <td class="points">${data.points}</td>
+                    <td>${data.gold}/${data.silver}/${data.bronze}</td>
+                    <td>${data.dnf}</td>
+                    <td>${gap}</td>
+                </tr>`;
+            }).join('');
 
-            let html = `<div class="insights-container"><h2>📋 Сводка чемпионата</h2>
-                <p class="analytics-intro">Главное о сезоне: турнирная ситуация, результативность участников и события, которые формируют борьбу за чемпионство.</p>
-                <div class="analytics-stats overview-kpis">
-                    <div class="stat-card"><div class="label">Пилотов в зачёте</div><div class="value blue">${sorted.length}</div></div>
-                    <div class="stat-card"><div class="label">Этапов с результатами</div><div class="value blue">${stageCount} / ${stageOrder.length}</div></div>
-                    <div class="stat-card"><div class="label">Попыток Race</div><div class="value">${raceRows.length}</div></div>
-                    <div class="stat-card"><div class="label">Успешные финиши</div><div class="value green">${finishRate.toFixed(1)}%</div></div>
+            let html = `<div class="insights-container summary-page">
+                <h2>📋 Сводка чемпионата</h2>
+                <p class="analytics-intro">Коротко о главном: положение в общем зачёте, количество проведённых этапов и результаты зачётных попыток.</p>
+
+                <div class="analytics-stats overview-kpis summary-kpis">
+                    <div class="stat-card"><div class="label">Участники</div><div class="value blue">${sorted.length}</div></div>
+                    <div class="stat-card"><div class="label">Этапы с результатами</div><div class="value blue">${stageCount} / ${Config.TOTAL_STAGES}</div></div>
+                    <div class="stat-card"><div class="label">Зачётные попытки</div><div class="value">${raceRows.length}</div></div>
+                    <div class="stat-card"><div class="label">Финиши</div><div class="value green">${finishRows.length} <small>(${finishRate.toFixed(1)}%)</small></div></div>
                     <div class="stat-card"><div class="label">DNF</div><div class="value red">${dnfRows.length}</div></div>
                 </div>
-                <div class="insight-block battle season-story"><strong>⚔️ Турнирная интрига</strong>
-                    <span>${sorted.length > 1 ? `Лидирует <strong>${sorted[0][1].name}</strong> с ${sorted[0][1].points} очками. Отрыв от второго места — <strong>${leaderGap} очк.</strong>.` : `Для оценки борьбы за чемпионство нужны результаты ещё хотя бы одного пилота.`}</span>
-                </div>`;
 
-            html += this._insightLeader(calculator, stageOrder, sorted);
-            html += this._insightBattle(calculator, stageOrder, sorted);
-            html += this._insightPositionChanges(sorted);
+                <section class="summary-section">
+                    <div class="summary-section-head">
+                        <div><span class="summary-eyebrow">ТУРНИРНАЯ ТАБЛИЦА</span><h3>Положение в чемпионате</h3></div>
+                        <span class="summary-note">Топ-${Math.min(5, sorted.length)} участников</span>
+                    </div>
+                    <div class="table-wrap summary-table-wrap">
+                        <table class="summary-table">
+                            <thead><tr><th>Место</th><th>Пилот</th><th>Очки</th><th>Подиумы</th><th>DNF</th><th>Отставание</th></tr></thead>
+                            <tbody>${topRows}</tbody>
+                        </table>
+                    </div>
+                    <div class="summary-footnote">Подиумы указаны в формате золото / серебро / бронза. Отставание считается от лидера.</div>
+                </section>
+
+                <section class="summary-section summary-race">
+                    <div class="summary-section-head">
+                        <div><span class="summary-eyebrow">БОРЬБА ЗА ТИТУЛ</span><h3>Турнирная интрига</h3></div>
+                    </div>
+                    ${second
+                        ? `<div class="summary-leader-line"><div><span class="summary-leader-label">Лидер общего зачёта</span><strong>${leader.name}</strong></div><div class="summary-leader-points"><strong>${leader.points}</strong><span>очков</span></div></div>
+                           <p class="summary-race-text">Ближайший преследователь — <strong>${second.name}</strong>. Разница составляет <strong>${leaderGap} очк.</strong>${remainingStages > 0 ? ` В календаре осталось ${remainingStages} ${remainingStages === 1 ? 'этап' : remainingStages < 5 ? 'этапа' : 'этапов'}.` : ' Все этапы календаря завершены.'}</p>`
+                        : `<div class="summary-leader-line"><div><span class="summary-leader-label">Лидер общего зачёта</span><strong>${leader.name}</strong></div><div class="summary-leader-points"><strong>${leader.points}</strong><span>очков</span></div></div>
+                           <p class="summary-race-text">Пока в зачёте есть только один участник — сравнить отрыв и оценить борьбу за титул можно будет после появления результатов соперников.</p>`}
+                </section>
+
+                `;
             html += this._insightDNF(calculator, sorted);
             html += this._insightPenalties(calculator, sorted);
             html += this._insightErrorFrequency(calculator);
@@ -1774,16 +1850,24 @@
             html += this._insightTrends(calculator, stageOrder);
             html += this._insightGeneralRecommendation(calculator);
 
-            html += `<div class="insight-block nomination" style="margin-top:5px; padding:8px 16px;">
-                🚀 <strong>Скоростной демон</strong> – <strong>${fastestStartName || '—'}</strong> ${fastestStartPilot ? '(' + maxStartSpeed.toFixed(1) + ' км/ч)' : ''}
-            </div>`;
-
-            html += `<div class="insight-block nomination" style="margin-top:2px; padding:8px 16px;">
-                🏃 <strong>Марафонец</strong> – <strong>${marathonName || '—'}</strong> ${marathonPilot ? '(' + maxAttempts + ' попыток)' : ''}
-            </div>`;
+            if (fastestStartPilot || marathonPilot) {
+                html += `<section class="summary-section summary-awards">
+                    <div class="summary-section-head"><div><span class="summary-eyebrow">ИНДИВИДУАЛЬНЫЕ ОТМЕТКИ</span><h3>Особые достижения</h3></div></div>
+                    <div class="summary-awards-grid">
+                        ${fastestStartPilot ? `<div><span>⚡ Самая высокая стартовая скорость</span><strong>${fastestStartName}</strong><small>${maxStartSpeed.toFixed(1)} км/ч</small></div>` : ''}
+                        ${marathonPilot ? `<div><span>🏃 Больше всего попыток</span><strong>${marathonName}</strong><small>${maxAttempts} попыток</small></div>` : ''}
+                    </div>
+                </section>`;
+            }
 
             html += `</div>`;
             this.container.innerHTML = html;
+
+            this.container.querySelectorAll('.summary-table .pilot-name').forEach(el => {
+                el.addEventListener('click', () => {
+                    document.dispatchEvent(new CustomEvent('showPilotStats', { detail: { pilot: el.dataset.pilot } }));
+                });
+            });
         }
 
         _insightPositionChanges(sorted) {
@@ -1873,10 +1957,16 @@
 
         _insightErrorFrequency(calculator) {
             const allRows = calculator.getAllRows();
+            const idxForType = calculator.getColumnIndices();
+            const summaryRows = allRows.filter(row => {
+                const type = idxForType.typeIdx !== undefined && idxForType.typeIdx !== -1
+                    ? String(row[idxForType.typeIdx] || '').trim().toLowerCase() : 'race';
+                return !type || type === 'race';
+            });
             const idx = calculator.getColumnIndices();
             const codesIdx = idx.penaltyCodesIdx;
             const penaltyCodeCount = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-            allRows.forEach(row => {
+            summaryRows.forEach(row => {
                 const codesStr = (row[codesIdx] || '').trim();
                 if (!codesStr) return;
                 codesStr.split(',').forEach(c => {
@@ -1958,11 +2048,17 @@
 
         _insightGeneralRecommendation(calculator) {
             const allRows = calculator.getAllRows();
+            const idxForType = calculator.getColumnIndices();
+            const summaryRows = allRows.filter(row => {
+                const type = idxForType.typeIdx !== undefined && idxForType.typeIdx !== -1
+                    ? String(row[idxForType.typeIdx] || '').trim().toLowerCase() : 'race';
+                return !type || type === 'race';
+            });
             const idx = calculator.getColumnIndices();
             const codesIdx = idx.penaltyCodesIdx;
             const penaltyCodeCount = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
             let totalDnf = 0;
-            allRows.forEach(row => {
+            summaryRows.forEach(row => {
                 if ((row[idx.statusIdx] || '').trim() === 'DNF') totalDnf++;
                 const codesStr = (row[codesIdx] || '').trim();
                 if (!codesStr) return;
