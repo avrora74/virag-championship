@@ -743,18 +743,21 @@
     </div>
 </div>
 <script>
-    // Календарь: даты задаются в локальном календарном времени браузера.
+    // Календарь: статус этапов всегда определяется по московской дате (Europe/Moscow),
+    // независимо от часового пояса и настроек устройства посетителя.
     function updateScheduleStatus() {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const moscowParts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(new Date());
+        const moscowDate = Object.fromEntries(moscowParts.map(part => [part.type, part.value]));
+        const today = `${moscowDate.year}-${moscowDate.month}-${moscowDate.day}`;
         let activeText = 'Между этапами';
         let foundActive = false;
         document.querySelectorAll('.schedule-card').forEach(card => {
-            const parse = value => { const [y,m,d] = value.split('-').map(Number); return new Date(y, m - 1, d); };
-            const introStart = parse(card.dataset.introStart);
-            const introEnd = parse(card.dataset.introEnd);
-            const raceStart = parse(card.dataset.raceStart);
-            const raceEnd = parse(card.dataset.raceEnd);
+            const introStart = card.dataset.introStart;
+            const introEnd = card.dataset.introEnd;
+            const raceStart = card.dataset.raceStart;
+            const raceEnd = card.dataset.raceEnd;
             let phaseText;
             let stateClass;
 
@@ -768,7 +771,7 @@
                 stateClass = 'current';
                 phaseText = today <= introEnd ? 'Идёт ознакомительный период' : 'Идут зачётные полёты';
                 if (!foundActive) {
-                    activeText = `Сейчас: этап ${card.dataset.stage} · ${phaseText.toLowerCase()}`;
+                    activeText = `Сейчас: этап ${card.dataset.stage} · ${phaseText.toLowerCase()} (МСК)`;
                     foundActive = true;
                 }
             }
@@ -777,7 +780,7 @@
             card.classList.add(stateClass);
             card.querySelector('.schedule-status').textContent = phaseText;
         });
-        document.getElementById('scheduleCurrent').textContent = activeText;
+        document.getElementById('scheduleCurrent').textContent = activeText + (foundActive ? '' : ' (МСК)');
     }
     updateScheduleStatus();
 
